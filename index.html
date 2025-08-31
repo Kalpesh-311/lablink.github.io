@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Computer Lab Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .dashboard-grid {
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        }
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!-- Main Container -->
+    <div id="app" class="min-h-screen flex flex-col">
+
+        <!-- Login Page -->
+        <div id="loginPage" class="flex flex-col items-center justify-center min-h-screen p-4">
+            <div class="w-full max-w-md bg-white rounded-xl shadow-2xl p-8">
+                <div class="text-center mb-8">
+                    <i data-lucide="laptop-2" class="mx-auto h-16 w-16 text-blue-600"></i>
+                    <h1 class="text-3xl font-bold text-gray-800 mt-4">Computer Lab System</h1>
+                    <p class="text-gray-500 mt-2">Sign in to access your dashboard</p>
+                </div>
+                <form id="loginForm" class="space-y-6">
+                    <div>
+                        <label for="username" class="block text-sm font-medium text-gray-700">Username</label>
+                        <input type="text" id="username" name="username" required class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., admin">
+                    </div>
+                    <div>
+                        <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                        <input type="password" id="password" name="password" required class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., admin123">
+                    </div>
+                     <p id="loginError" class="text-red-500 text-sm text-center hidden">Invalid username or password.</p>
+                    <button type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-transform transform hover:scale-105">Login</button>
+                </form>
+                <div class="text-xs text-gray-400 mt-6 text-center">
+                    <p>Use: admin/admin123, teacher/teacher123, or student/student123</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Dashboard Container (Hidden by default) -->
+        <div id="dashboardContainer" class="hidden min-h-screen">
+            <!-- Sidebar -->
+            <aside class="w-64 bg-white shadow-lg flex flex-col p-4 fixed h-full">
+                 <div class="flex items-center space-x-3 p-2 mb-6 border-b pb-4">
+                    <i data-lucide="laptop-2" class="h-10 w-10 text-blue-600"></i>
+                    <span class="text-xl font-bold text-gray-800">LabLink</span>
+                </div>
+                <nav id="sidebarNav" class="flex-1 space-y-2">
+                    <!-- Nav items will be injected here -->
+                </nav>
+                <div class="mt-auto">
+                    <button id="logoutButton" class="w-full flex items-center justify-center space-x-2 p-3 rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-600 transition-colors">
+                        <i data-lucide="log-out" class="h-5 w-5"></i>
+                        <span>Logout</span>
+                    </button>
+                </div>
+            </aside>
+            
+            <!-- Main Content -->
+            <main class="ml-64 flex-1 p-8">
+                <header class="flex justify-between items-center mb-8">
+                    <div>
+                        <h1 id="dashboardTitle" class="text-3xl font-bold text-gray-800"></h1>
+                        <p id="welcomeMessage" class="text-gray-500 mt-1"></p>
+                    </div>
+                </header>
+                <div id="dashboardContent">
+                    <!-- Dashboard content will be injected here -->
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modals Container -->
+    <div id="modalsContainer"></div>
+
+
+<script>
+// Mock Database
+const mockDB = {
+    users: [
+        { id: 1, username: 'admin', password: 'admin123', role: 'admin', name: 'Admin User' },
+        { id: 2, username: 'teacher', password: 'teacher123', role: 'teacher', name: 'Sanika Kulkarni' },
+        { id: 3, username: 'student', password: 'student123', role: 'student', name: 'Dhanashri Patil' },
+        { id: 4, username: 'teacher2', password: 'teacher123', role: 'teacher', name: 'Gaurav Chaudhari' },
+        { id: 5, username: 'student2', password: 'student123', role: 'student', name: 'Aditya' },
+    ],
+    computers: [
+        { id: 'C01', status: 'operational', reportedBy: null, issue: null },
+        { id: 'C02', status: 'operational', reportedBy: null, issue: null },
+        { id: 'C03', status: 'maintenance', reportedBy: 2, issue: 'Monitor not working' },
+        { id: 'C04', status: 'operational', reportedBy: null, issue: null },
+        { id: 'C05', status: 'out-of-order', reportedBy: 1, issue: 'CPU fan broken' },
+        { id: 'C06', status: 'operational', reportedBy: null, issue: null },
+    ],
+    attendance: [
+        { studentId: 3, date: '2025-08-28', status: 'present', teacherId: 2 },
+        { studentId: 5, date: '2025-08-28', status: 'present', teacherId: 2 },
+        { studentId: 3, date: '2025-08-29', status: 'absent', teacherId: 4 },
+        { studentId: 5, date: '2025-08-29', status: 'present', teacherId: 4 },
+    ],
+    maintenance: [
+        { id: 1, computerId: 'C03', reportedBy: 2, issue: 'Monitor not working', status: 'pending', date: '2025-08-27' },
+        { id: 2, computerId: 'C05', reportedBy: 1, issue: 'CPU fan broken', status: 'resolved', date: '2025-08-26' },
+    ],
+    feedback: [
+        { id: 1, userId: 3, type: 'feedback', message: 'The new software is great!', date: '2025-08-28' },
+        { id: 2, userId: 2, type: 'suggestion', message: 'Could we get more ergonomic chairs?', date: '2025-08-29' },
+    ],
+    labSchedule: [
+        { day: 'Monday', time: '10:00 - 12:00', course: 'CS101', teacherId: 2 },
+        { day: 'Tuesday', time: '14:00 - 16:00', course: 'CS202', teacherId: 4 },
+        { day: 'Wednesday', time: '09:00 - 11:00', course: 'CS101', teacherId: 2 },
+    ]
+};
+
+// State Management
+let currentUser = null;
+
+// DOM Elements
+const app = document.getElementById('app');
+const loginPage = document.getElementById('loginPage');
+const dashboardContainer = document.getElementById('dashboardContainer');
+const loginForm = document.getElementById('loginForm');
+const loginError = document.getElementById('loginError');
+const sidebarNav = document.getElementById('sidebarNav');
+const dashboardTitle = document.getElementById('dashboardTitle');
+const welcomeMessage = document.getElementById('welcomeMessage');
+const dashboardContent = document.getElementById('dashboardContent');
+const logoutButton = document.getElementById('logoutButton');
+
+let attendanceChartInstance = null; // Variable to hold the chart instance
+
+// --- Initialization ---
+document.addEventListener('DOMContentLoaded', () => {
+    loginForm.addEventListener('submit', handleLogin);
+    logoutButton.addEventListener('click', handleLogout);
+    lucide.createIcons();
+});
+
+// --- Authentication ---
+function handleLogin(e) {
+    e.preventDefault();
+    const username = e.target.username.value;
+    const password = e.target.password.value;
+    const user = mockDB.users.find(u => u.username === username && u.password === password);
+
+    if (user) {
+        currentUser = user;
+        loginPage.classList.add('hidden');
+        dashboardContainer.classList.remove('hidden');
+        dashboardContainer.classList.add('flex');
+        loadDashboard();
+        loginError.classList.add('hidden');
+    } else {
+        loginError.classList.remove('hidden');
+    }
+}
+
+function handleLogout() {
+    currentUser = null;
+    loginPage.classList.remove('hidden');
+    dashboardContainer.classList.add('hidden');
+    dashboardContainer.classList.remove('flex');
+    loginForm.reset();
+}
+
+// --- Dashboard Loading ---
+function loadDashboard() {
+    if (!currentUser) return;
+
+    welcomeMessage.textContent = `Welcome back, ${currentUser.name}!`;
+    setupSidebar();
+
+    switch (currentUser.role) {
+        case 'admin':
+            loadAdminDashboard();
+            break;
+        case 'teacher':
+            loadTeacherDashboard();
+            break;
+        case 'student':
+            loadStudentDashboard();
+            break;
+    }
+}
+
+function setupSidebar() {
+    const navs = {
+        admin: [
+            { icon: 'layout-dashboard', text: 'Dashboard', page: 'admin-dashboard' },
+            { icon: 'users', text: 'Manage Users', page: 'admin-users' },
+            { icon: 'hard-drive', text: 'Lab Inventory', page: 'admin-inventory' },
+            { icon: 'wrench', text: 'Maintenance', page: 'admin-maintenance' },
+            { icon: 'message-square', text: 'Feedback', page: 'admin-feedback' },
+        ],
+        teacher: [
+            { icon: 'layout-dashboard', text: 'Dashboard', page: 'teacher-dashboard' },
+            { icon: 'calendar-check', text: 'Attendance', page: 'teacher-attendance' },
+            { icon: 'wrench', text: 'Report Issue', page: 'teacher-report' },
+            { icon: 'calendar-days', text: 'Schedule', page: 'teacher-schedule' },
+        ],
+        student: [
+            { icon: 'layout-dashboard', text: 'Dashboard', page: 'student-dashboard' },
+            { icon: 'calendar-check', text: 'My Attendance', page: 'student-attendance' },
+            { icon: 'message-square', text: 'Submit Feedback', page: 'student-feedback' },
+        ]
+    };
+    
+    sidebarNav.innerHTML = navs[currentUser.role].map((item, index) => `
+        <button data-page="${item.page}" class="nav-item w-full flex items-center space-x-3 p-3 rounded-lg ${index === 0 ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-gray-600'} hover:bg-gray-100 transition-colors">
+            <i data-lucide="${item.icon}" class="h-5 w-5"></i>
+            <span>${item.text}</span>
+        </button>
+    `).join('');
+    
+    lucide.createIcons();
+
+    document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+            const page = e.currentTarget.dataset.page;
+            
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('bg-blue-50', 'text-blue-700', 'font-semibold'));
+            e.currentTarget.classList.add('bg-blue-50', 'text-blue-700', 'font-semibold');
+            
+            // This is a simple page router based on data attributes
+            switch (page) {
+                // Admin pages
+                case 'admin-dashboard': loadAdminDashboard(); break;
+                case 'admin-users': renderUsersPage(); break;
+                case 'admin-inventory': renderInventoryPage(); break;
+                case 'admin-maintenance': renderMaintenancePage(); break;
+                case 'admin-feedback': renderFeedbackPage(); break;
+                // Teacher pages
+                case 'teacher-dashboard': loadTeacherDashboard(); break;
+                case 'teacher-attendance': renderAttendancePage(); break;
+                case 'teacher-report': renderReportIssuePage(); break;
+                case 'teacher-schedule': renderTeacherSchedulePage(); break;
+                // Student pages
+                case 'student-dashboard': loadStudentDashboard(); break;
+                case 'student-attendance': renderStudentAttendancePage(); break;
+                case 'student-feedback': renderStudentFeedbackPage(); break;
+            }
+        });
+    });
+}
+
+
+// --- Admin Dashboard ---
+function loadAdminDashboard() {
+    dashboardTitle.textContent = "Admin Dashboard";
+    const operational = mockDB.computers.filter(c => c.status === 'operational').length;
+    const maintenance = mockDB.computers.filter(c => c.status === 'maintenance').length;
+    const outOfOrder = mockDB.computers.filter(c => c.status === 'out-of-order').length;
+    const pendingRequests = mockDB.maintenance.filter(m => m.status === 'pending').length;
+
+    dashboardContent.innerHTML = `
+        <div class="grid dashboard-grid gap-6">
+            <!-- Stats Cards -->
+            <div class="bg-white p-6 rounded-xl shadow-md flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500">Operational Computers</p>
+                    <p class="text-3xl font-bold">${operational}</p>
+                </div>
+                <div class="bg-green-100 p-3 rounded-full"><i data-lucide="check-circle" class="h-6 w-6 text-green-600"></i></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500">Under Maintenance</p>
+                    <p class="text-3xl font-bold">${maintenance}</p>
+                </div>
+                <div class="bg-yellow-100 p-3 rounded-full"><i data-lucide="wrench" class="h-6 w-6 text-yellow-600"></i></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500">Out of Order</p>
+                    <p class="text-3xl font-bold">${outOfOrder}</p>
+                </div>
+                <div class="bg-red-100 p-3 rounded-full"><i data-lucide="x-circle" class="h-6 w-6 text-red-600"></i></div>
+            </div>
+             <div class="bg-white p-6 rounded-xl shadow-md flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500">Pending Requests</p>
+                    <p class="text-3xl font-bold">${pendingRequests}</p>
+                </div>
+                <div class="bg-blue-100 p-3 rounded-full"><i data-lucide="alert-circle" class="h-6 w-6 text-blue-600"></i></div>
+            </div>
+        </div>
+        <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-md">
+                <h3 class="font-bold text-lg mb-4">Lab Usage (Attendance)</h3>
+                <div class="h-64"> <!-- wrapper with height -->
+                   <canvas id="attendanceChart"></canvas>
+                 </div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md">
+                 <h3 class="font-bold text-lg mb-4">Recent Maintenance Requests</h3>
+                <div class="space-y-4">
+                ${mockDB.maintenance.slice(0, 3).map(req => `
+                    <div class="flex justify-between items-center p-3 rounded-lg bg-gray-50">
+                        <div>
+                            <p class="font-semibold">PC: ${req.computerId}</p>
+                            <p class="text-sm text-gray-600">${req.issue}</p>
+                        </div>
+                        <span class="px-3 py-1 text-xs font-medium rounded-full ${req.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}">${req.status}</span>
+                    </div>
+                `).join('')}
+                </div>
+            </div>
+        </div>
+    `;
+    lucide.createIcons();
+    renderAttendanceChart();
+}
+
+function renderAttendanceChart() {
+    // Destroy the previous chart instance if it exists to prevent memory leaks
+    if (attendanceChartInstance) {
+        attendanceChartInstance.destroy();
+    }
+
+    const canvas = document.getElementById('attendanceChart');
+    if (!canvas) return; // Guard clause in case the canvas isn't on the current page
+    const ctx = canvas.getContext('2d');
+    
+    const attendanceData = mockDB.attendance.reduce((acc, record) => {
+        acc[record.date] = (acc[record.date] || 0) + (record.status === 'present' ? 1 : 0);
+        return acc;
+    }, {});
+
+    // Sort data by date for a cleaner chart
+    const sortedLabels = Object.keys(attendanceData).sort();
+    const sortedData = sortedLabels.map(label => attendanceData[label]);
+    
+    attendanceChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: sortedLabels,
+            datasets: [{
+                label: 'Students Present',
+                data: sortedData,
+                backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                borderColor: 'rgba(59, 130, 246, 1)',
+                borderWidth: 1,
+                borderRadius: 5
+            }]
+        },
+        options: {
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        // Ensure y-axis uses whole numbers for student counts
+                        stepSize: 1
+                    }
+                }
+            },
+            responsive: true,
+            maintainAspectRatio: false
+        }
+    });
+}
+
+function renderUsersPage() {
+    dashboardTitle.textContent = "Manage Users";
+    dashboardContent.innerHTML = `
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <h3 class="font-bold text-lg mb-4">All Users</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3">Name</th>
+                            <th scope="col" class="px-6 py-3">Username</th>
+                            <th scope="col" class="px-6 py-3">Role</th>
+                            <th scope="col" class="px-6 py-3">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    ${mockDB.users.map(user => `
+                        <tr class="bg-white border-b">
+                            <td class="px-6 py-4 font-medium text-gray-900">${user.name}</td>
+                            <td class="px-6 py-4">${user.username}</td>
+                            <td class="px-6 py-4 capitalize">${user.role}</td>
+                            <td class="px-6 py-4">
+                                <button class="text-blue-600 hover:text-blue-800">Edit</button>
+                                <button class="text-red-600 hover:text-red-800 ml-4">Delete</button>
+                            </td>
+                        </tr>
+                    `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+function renderInventoryPage() {
+    dashboardTitle.textContent = "Lab Inventory";
+    dashboardContent.innerHTML = `
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <h3 class="font-bold text-lg mb-4">Computer Status</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            ${mockDB.computers.map(pc => `
+                <div class="p-4 rounded-lg text-center border-2 ${
+                    pc.status === 'operational' ? 'border-green-400 bg-green-50' :
+                    pc.status === 'maintenance' ? 'border-yellow-400 bg-yellow-50' :
+                    'border-red-400 bg-red-50'
+                }">
+                    <p class="font-bold text-lg">${pc.id}</p>
+                    <p class="text-xs capitalize">${pc.status.replace('-', ' ')}</p>
+                </div>
+            `).join('')}
+            </div>
+        </div>
+    `;
+}
+
+function renderMaintenancePage() {
+    dashboardTitle.textContent = "Maintenance Requests";
+    dashboardContent.innerHTML = `
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <h3 class="font-bold text-lg mb-4">All Requests</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3">Computer ID</th>
+                            <th scope="col" class="px-6 py-3">Issue</th>
+                            <th scope="col" class="px-6 py-3">Reported By</th>
+                            <th scope="col" class="px-6 py-3">Date</th>
+                            <th scope="col" class="px-6 py-3">Status</th>
+                            <th scope="col" class="px-6 py-3">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    ${mockDB.maintenance.map(req => {
+                        const reporter = mockDB.users.find(u => u.id === req.reportedBy);
+                        return `
+                        <tr class="bg-white border-b">
+                            <td class="px-6 py-4 font-medium text-gray-900">${req.computerId}</td>
+                            <td class="px-6 py-4">${req.issue}</td>
+                            <td class="px-6 py-4">${reporter ? reporter.name : 'N/A'}</td>
+                            <td class="px-6 py-4">${req.date}</td>
+                            <td class="px-6 py-4">
+                                <span class="px-2 py-1 text-xs font-medium rounded-full ${req.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}">${req.status}</span>
+                            </td>
+                            <td class="px-6 py-4">
+                                ${req.status === 'pending' ? `<button class="text-green-600 hover:text-green-800">Mark as Resolved</button>` : '-'}
+                            </td>
+                        </tr>
+                    `}).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+function renderFeedbackPage() {
+    dashboardTitle.textContent = "User Feedback";
+    dashboardContent.innerHTML = `
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <h3 class="font-bold text-lg mb-4">Feedback & Suggestions</h3>
+            <div class="space-y-4">
+                ${mockDB.feedback.map(f => {
+                    const user = mockDB.users.find(u => u.id === f.userId);
+                    return `
+                    <div class="p-4 rounded-lg bg-gray-50 border">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="font-semibold">${user.name} <span class="text-xs text-gray-500 font-normal">(${user.role})</span></p>
+                                <p class="mt-2 text-gray-700">${f.message}</p>
+                            </div>
+                            <span class="text-xs text-gray-500">${f.date}</span>
+                        </div>
+                    </div>
+                `}).join('')}
+            </div>
+        </div>
+    `;
+}
+
+// --- Teacher Dashboard ---
+function loadTeacherDashboard() {
+    dashboardTitle.textContent = "Teacher Dashboard";
+    const myClasses = mockDB.labSchedule.filter(s => s.teacherId === currentUser.id).length;
+    const pendingReports = mockDB.maintenance.filter(m => m.reportedBy === currentUser.id && m.status === 'pending').length;
+
+    dashboardContent.innerHTML = `
+        <div class="grid dashboard-grid gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-md flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500">My Lab Classes this Week</p>
+                    <p class="text-3xl font-bold">${myClasses}</p>
+                </div>
+                <div class="bg-blue-100 p-3 rounded-full"><i data-lucide="calendar" class="h-6 w-6 text-blue-600"></i></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500">My Pending Reports</p>
+                    <p class="text-3xl font-bold">${pendingReports}</p>
+                </div>
+                <div class="bg-yellow-100 p-3 rounded-full"><i data-lucide="alert-circle" class="h-6 w-6 text-yellow-600"></i></div>
+            </div>
+        </div>
+        <div class="mt-8 bg-white p-6 rounded-xl shadow-md">
+            <h3 class="font-bold text-lg mb-4">Quick Actions</h3>
+            <div class="flex space-x-4">
+                <button onclick="renderAttendancePage()" class="flex-1 text-center bg-blue-500 text-white p-4 rounded-lg hover:bg-blue-600 transition-colors">Mark Attendance</button>
+                <button onclick="renderReportIssuePage()" class="flex-1 text-center bg-yellow-500 text-white p-4 rounded-lg hover:bg-yellow-600 transition-colors">Report an Issue</button>
+            </div>
+        </div>
+    `;
+    lucide.createIcons();
+}
+
+function renderAttendancePage() {
+    dashboardTitle.textContent = "Mark Attendance";
+    const students = mockDB.users.filter(u => u.role === 'student');
+    dashboardContent.innerHTML = `
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <h3 class="font-bold text-lg mb-4">Mark Student Attendance for ${new Date().toLocaleDateString()}</h3>
+            <form id="attendanceForm" class="space-y-4">
+                ${students.map(student => `
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <label for="student-${student.id}" class="font-medium">${student.name}</label>
+                        <div class="flex space-x-4">
+                            <label class="flex items-center space-x-2">
+                                <input type="radio" name="student-${student.id}" value="present" class="form-radio text-blue-600" checked>
+                                <span>Present</span>
+                            </label>
+                            <label class="flex items-center space-x-2">
+                                <input type="radio" name="student-${student.id}" value="absent" class="form-radio text-blue-600">
+                                <span>Absent</span>
+                            </label>
+                        </div>
+                    </div>
+                `).join('')}
+                <button type="submit" class="w-full mt-6 py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700">Submit Attendance</button>
+            </form>
+        </div>
+    `;
+    // Add form submission logic here
+}
+
+function renderReportIssuePage() {
+    dashboardTitle.textContent = "Report an Issue";
+    dashboardContent.innerHTML = `
+        <div class="bg-white p-6 rounded-xl shadow-md max-w-lg mx-auto">
+            <h3 class="font-bold text-lg mb-4">Report a Faulty Computer</h3>
+            <form id="reportIssueForm" class="space-y-4">
+                 <div>
+                    <label for="computerId" class="block text-sm font-medium text-gray-700">Computer ID</label>
+                    <select id="computerId" name="computerId" required class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        ${mockDB.computers.filter(c => c.status === 'operational').map(pc => `<option value="${pc.id}">${pc.id}</option>`).join('')}
+                    </select>
+                </div>
+                <div>
+                    <label for="issueDescription" class="block text-sm font-medium text-gray-700">Issue Description</label>
+                    <textarea id="issueDescription" name="issueDescription" rows="4" required class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., The mouse is not working."></textarea>
+                </div>
+                <button type="submit" class="w-full mt-4 py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700">Submit Report</button>
+            </form>
+        </div>
+    `;
+    // Add form submission logic here
+}
+
+
+function renderTeacherSchedulePage() {
+    dashboardTitle.textContent = "My Lab Schedule";
+    const mySchedule = mockDB.labSchedule.filter(s => s.teacherId === currentUser.id);
+    dashboardContent.innerHTML = `
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <h3 class="font-bold text-lg mb-4">My Weekly Schedule</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3">Day</th>
+                            <th scope="col" class="px-6 py-3">Time</th>
+                            <th scope="col" class="px-6 py-3">Course</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    ${mySchedule.map(s => `
+                        <tr class="bg-white border-b">
+                            <td class="px-6 py-4 font-medium text-gray-900">${s.day}</td>
+                            <td class="px-6 py-4">${s.time}</td>
+                            <td class="px-6 py-4">${s.course}</td>
+                        </tr>
+                    `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+// --- Student Dashboard ---
+function loadStudentDashboard() {
+    dashboardTitle.textContent = "Student Dashboard";
+    const myAttendance = mockDB.attendance.filter(a => a.studentId === currentUser.id && a.status === 'present').length;
+    const totalClasses = mockDB.attendance.filter(a => a.studentId === currentUser.id).length;
+    const attendancePercentage = totalClasses > 0 ? ((myAttendance / totalClasses) * 100).toFixed(1) : 'N/A';
+
+    dashboardContent.innerHTML = `
+        <div class="grid dashboard-grid gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-md flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500">My Attendance</p>
+                    <p class="text-3xl font-bold">${attendancePercentage}%</p>
+                </div>
+                <div class="bg-green-100 p-3 rounded-full"><i data-lucide="check-circle" class="h-6 w-6 text-green-600"></i></div>
+            </div>
+        </div>
+         <div class="mt-8 bg-white p-6 rounded-xl shadow-md">
+            <h3 class="font-bold text-lg mb-4">Lab Rules & Regulations</h3>
+            <ul class="list-disc list-inside space-y-2 text-gray-600">
+                <li>No food or drinks allowed near the computers.</li>
+                <li>Save your work frequently. The lab is not responsible for lost data.</li>
+                <li>Do not install any unauthorized software.</li>
+                <li>Log off from the computer after you are done.</li>
+                <li>Report any issues to the lab instructor or admin immediately.</li>
+            </ul>
+        </div>
+    `;
+    lucide.createIcons();
+}
+
+function renderStudentAttendancePage() {
+    dashboardTitle.textContent = "My Attendance Record";
+    const myRecords = mockDB.attendance.filter(a => a.studentId === currentUser.id);
+    dashboardContent.innerHTML = `
+        <div class="bg-white p-6 rounded-xl shadow-md">
+            <h3 class="font-bold text-lg mb-4">My Detailed Attendance</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3">Date</th>
+                            <th scope="col" class="px-6 py-3">Status</th>
+                            <th scope="col" class="px-6 py-3">Marked By</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    ${myRecords.map(rec => {
+                        const teacher = mockDB.users.find(u => u.id === rec.teacherId);
+                        return `
+                        <tr class="bg-white border-b">
+                            <td class="px-6 py-4 font-medium text-gray-900">${rec.date}</td>
+                            <td class="px-6 py-4">
+                                <span class="capitalize px-2 py-1 text-xs font-medium rounded-full ${rec.status === 'present' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">${rec.status}</span>
+                            </td>
+                            <td class="px-6 py-4">${teacher ? teacher.name : 'N/A'}</td>
+                        </tr>
+                    `}).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+function renderStudentFeedbackPage() {
+    dashboardTitle.textContent = "Submit Feedback";
+    dashboardContent.innerHTML = `
+        <div class="bg-white p-6 rounded-xl shadow-md max-w-lg mx-auto">
+            <h3 class="font-bold text-lg mb-4">Share Your Feedback or Suggestions</h3>
+            <form id="feedbackForm" class="space-y-4">
+                <div>
+                    <label for="feedbackMessage" class="block text-sm font-medium text-gray-700">Message</label>
+                    <textarea id="feedbackMessage" name="feedbackMessage" rows="5" required class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Your feedback helps us improve..."></textarea>
+                </div>
+                <button type="submit" class="w-full mt-4 py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700">Submit Feedback</button>
+            </form>
+        </div>
+    `;
+}
+
+</script>
+</body>
+</html>
+
